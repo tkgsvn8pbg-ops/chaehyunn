@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>국악 신비의 성 : 잃어버린 소리를 찾아서</title>
+<style>
+    /* Rusty Lake 특유의 차분하고 미스터리한 빈티지 톤 시스템 (초등학생용 순화) */
+    body {
+        margin: 0; padding: 0;
+        background-color: #24291e;
+        font-family: 'Georgia', 'Malgun Gothic', serif;
+        color: #e0d7b8;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        min-height: 100vh;
+        user-select: none;
+    }
+
+    h1 {
+        font-size: 24px; letter-spacing: 3px;
+        color: #bfae83; margin-bottom: 5px;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.6);
+    }
+
+    .sub-text {
+        font-size: 14px; color: #889278; margin-bottom: 15px;
+    }
+
+    /* 게임 메인 레이아웃 */
+    #game-container { display: flex; gap: 15px; }
+
+    /* 무대 스크린 */
+    #room-view {
+        position: relative;
+        width: 850px; height: 530px;
+        border: 10px solid #3c352a;
+        box-shadow: inset 0 0 100px rgba(0,0,0,0.8), 0 10px 30px rgba(0,0,0,0.5);
+        overflow: hidden;
+        background-color: #2b3321;
+    }
+
+    /* 오른쪽 고정 인벤토리 바 */
+    #inventory {
+        width: 110px; height: 530px;
+        background-color: #1a1d15;
+        border: 10px solid #3c352a;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        display: flex; flex-direction: column;
+        align-items: center; padding-top: 15px;
+        box-sizing: border-box; gap: 12px;
+    }
+
+    .inv-title {
+        font-size: 12px; color: #6b775c;
+        text-transform: uppercase; letter-spacing: 1px;
+        font-weight: bold;
+    }
+
+    .inv-slot {
+        width: 80px; height: 80px;
+        background-color: #242a1d;
+        border: 2px solid #434d38;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        font-size: 11px; color: #cfc29d;
+        text-align: center; border-radius: 5px;
+        line-height: 1.3;
+        cursor: pointer;
+    }
+    .inv-slot.active {
+        border-color: #d6be74;
+        background-color: #36422b;
+    }
+
+    /* 하단 메시지 내러티브 로그 */
+    #msg-box {
+        width: 975px; background-color: #171a13;
+        border: 3px solid #3c352a; margin-top: 15px;
+        padding: 15px; box-sizing: border-box;
+        min-height: 70px; display: flex;
+        align-items: center; justify-content: center;
+        font-size: 14px; color: #b5ab88;
+        letter-spacing: 0.5px; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        line-height: 1.6;
+        text-align: center;
+    }
+
+    /* 각 방(Scene) 관리 */
+    .scene {
+        position: absolute; width: 100%; height: 100%;
+        display: none;
+    }
+    .scene.active { display: block; }
+
+    /* 오브젝트 공통 스타일 */
+    .object { position: absolute; cursor: pointer; transition: transform 0.2s, filter 0.2s; }
+    .object:hover {
+        transform: scale(1.05);
+        filter: brightness(1.2) drop-shadow(0 0 8px rgba(230, 210, 150, 0.6));
+    }
+
+    /* ========================================================
+       [각 방별 오브젝트 그래픽 디자인 설정]
+       ======================================================== */
+    
+    /* Room 1: 정악의 방 */
+    #r1-mirror { left: 370px; top: 70px; font-size: 70px; }
+    #r1-hun { left: 150px; top: 400px; font-size: 60px; }
+    #r1-chest { left: 660px; top: 280px; width: 120px; height: 160px; background: #524132; border: 4px solid #33271d; border-radius: 4px; }
+    .chest-dial { position: absolute; left: 35px; top: 40px; width: 50px; height: 30px; background: #87715d; border: 2px solid #1f1711; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; }
+
+    /* Room 2: 민속악의 방 */
+    #r2-fan { left: 160px; top: 120px; font-size: 60px; }
+    #r2-janggu { left: 380px; top: 380px; font-size: 65px; }
+    #r2-door { left: 690px; top: 220px; width: 100px; height: 220px; background: #3b4233; border: 4px solid #23291e; border-radius: 3px; }
+    .door-slot { position: absolute; left: 20px; top: 60px; width: 60px; height: 60px; background: #1a1f15; border: 2px dashed #626e55; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+
+    /* Room 3: 신비로운 전래놀이방 */
+    #r3-shadow { left: 120px; top: 240px; font-size: 75px; filter: drop-shadow(0 0 5px #000); }
+    #r3-box { left: 400px; top: 410px; font-size: 55px; }
+    #r3-gate { left: 680px; top: 200px; width: 110px; height: 240px; background: #2e2620; border: 5px solid #1a1512; }
+    .gate-keyhole { position: absolute; left: 45px; top: 110px; font-size: 24px; text-align: center; }
+
+    /* Room 4: 무용과 신체표현의 방 */
+    #r4-dancer { left: 370px; top: 180px; font-size: 80px; }
+    #r4-slate { left: 100px; top: 15px; width: 160px; height: 210px; background: #262321; border: 4px solid #47433f; padding: 10px; box-sizing: border-box; font-size: 12px; color: #b0a596; line-height: 1.5; }
+    #r4-lockbox { left: 650px; top: 370px; width: 130px; height: 90px; background: #5c3c25; border: 3px solid #3b2515; }
+    .lockbox-btn { position: absolute; left: 20px; top: 25px; width: 90px; height: 40px; background: #a87e5e; border: 2px solid #24150b; color: #fff; cursor: pointer; text-align: center; line-height: 36px; font-size: 13px; font-weight: bold; }
+
+    /* Room 5: 우리 음악의 축제방 (최종) */
+    #r5-altar { left: 360px; top: 330px; font-size: 85px; }
+    #r5-tablet1 { left: 120px; top: 140px; font-size: 55px; }
+    #r5-tablet2 { left: 620px; top: 140px; font-size: 55px; }
+
+    /* 모달 팝업 인터페이스 */
+    .modal {
+        display: none; position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.8); z-index: 10;
+        align-items: center; justify-content: center;
+    }
+
+    .modal-content {
+        background: #323a29; border: 4px solid #556346;
+        padding: 30px; width: 480px; text-align: left;
+        box-shadow: 0 0 35px rgba(0,0,0,0.6); position: relative;
+        border-radius: 8px;
+    }
+
+    .modal-title {
+        font-size: 17px; color: #e8dda8; font-weight: bold;
+        margin-bottom: 12px; border-bottom: 2px solid #556346; padding-bottom: 6px;
+    }
+
+    .modal-q { font-size: 14px; color: #c9bfa2; margin-bottom: 20px; line-height: 1.6; }
+    .options-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+    
+    .opt-btn {
+        background: #1f241a; border: 1px solid #556346;
+        color: #b5ab88; padding: 12px; text-align: left;
+        cursor: pointer; font-size: 13px; transition: all 0.2s;
+        border-radius: 4px;
+    }
+    .opt-btn:hover { background: #434d37; color: #fff; }
+
+    .input-zone { display: none; flex-direction: column; gap: 10px; }
+    .code-input {
+        width: 100%; padding: 12px; background: #1f241a;
+        border: 1px solid #556346; color: #fff; font-size: 18px;
+        text-align: center; letter-spacing: 5px; box-sizing: border-box;
+        border-radius: 4px;
+    }
+
+    .action-btn {
+        background: #556346; color: #fff; border: none;
+        padding: 12px; cursor: pointer; width: 100%; font-size: 14px;
+        border-radius: 4px; font-weight: bold;
+    }
+    .action-btn:hover { background: #697a57; }
+    .close-btn { position: absolute; top: 10px; right: 15px; font-size: 24px; color: #829471; cursor: pointer; }
+    .close-btn:hover { color: #fff; }
+</style>
+</head>
+<body>
+
+<h1>국악 신비의 성 : 잃어버린 소리를 찾아서</h1>
+<div class="sub-text">방 안의 비밀스러운 물건을 조사하고 창의적인 방법으로 5개의 방을 탈출하세요!</div>
+
+<div id="game-container">
+    <!-- 메인 룸 뷰포트 (방 전환 제어) -->
+    <div id="room-view">
+        
+        <!-- ROOM 1: 정악의 방 (비밀번호 풀이) -->
+        <div id="scene1" class="scene active" style="background: linear-gradient(to bottom, #323b27 0%, #22291a 65%, #1c1611 65%, #0f0b08 100%);">
+            <div id="r1-mirror" class="object" onclick="triggerQuiz('r1_m')">🪞</div>
+            <div id="r1-hun" class="object" onclick="triggerQuiz('r1_h')">🏺</div>
+            <div id="r1-chest" class="object" onclick="checkGate(1)">
+                <div class="chest-dial" id="r1-dial-text">잠겨있음</div>
+            </div>
+        </div>
+
+        <!-- ROOM 2: 민속악의 방 (아이템 획득 및 드래그/사용 결합형 기믹) -->
+        <div id="scene2" class="scene" style="background: linear-gradient(to bottom, #3b3321 0%, #2b2416 65%, #1a140d 65%, #0f0b07 100%);">
+            <div id="r2-fan" class="object" onclick="triggerQuiz('r2_f')">🪭</div>
+            <div id="r2-janggu" class="object" onclick="triggerQuiz('r2_j')">🥁</div>
+            <div id="r2-door" class="object" onclick="checkGate(2)">
+                <div class="door-slot" id="r2-slot-text">?</div>
+            </div>
+        </div>
+
+        <!-- ROOM 3: 신비로운 전래놀이방 (열쇠 해금 시스템) -->
+        <div id="scene3" class="scene" style="background: linear-gradient(to bottom, #233436 0%, #172324 65%, #141612 65%, #0a0b08 100%);">
+            <div id="r3-shadow" class="object" onclick="triggerQuiz('r3_s')">👥</div>
+            <div id="r3-box" class="object" onclick="triggerQuiz('r3_b')">📦</div>
+            <div id="r3-gate" class="object" onclick="checkGate(3)">
+                <div class="gate-keyhole">🔒</div>
+            </div>
+        </div>
+
+        <!-- ROOM 4: 무용과 신체표현의 방 (순서 맞추기 스위치 기믹) -->
+        <div id="scene4" class="scene" style="background: linear-gradient(to bottom, #3b2538 0%, #261724 65%, #170e16 65%, #0a050a 100%);">
+            <div id="r4-slate" class="object" onclick="viewSlate()">📜 [벽화 기록]<br><br>1. 판소리의 말<br>2. 판소리의 몸짓<br>3. 경기 민요 특징</div>
+            <div id="r4-dancer" class="object" onclick="triggerQuiz('r4_d')">💃</div>
+            <div id="r4-lockbox" class="object" style="position:absolute;">
+                <div class="lockbox-btn" onclick="checkGate(4)">스위치 누르기</div>
+            </div>
+        </div>
+
+        <!-- ROOM 5: 우리 음악의 축제방 (최종 마법진 제단) -->
+        <div id="scene5" class="scene" style="background: linear-gradient(to bottom, #423625 0%, #2e2417 65%, #1c140c 65%, #120c06 100%);">
+            <div id="r5-tablet1" class="object" onclick="triggerQuiz('r5_t1')">📐</div>
+            <div id="r5-tablet2 " class="object" onclick="triggerQuiz('r5_t2')">📜</div>
+            <div id="r5-altar" class="object" onclick="checkGate(5)">🔮</div>
+        </div>
+
+    </div>
+
+    <!-- 우측 인벤토리 창 -->
+    <div id="inventory">
+        <div class="inv-title">보관함</div>
+        <div class="inv-slot" id="slot1" onclick="useInventoryItem(1)">비어있음</div>
+        <div class="inv-slot" id="slot2" onclick="useInventoryItem(2)">비어있음</div>
+        <div class="inv-slot" id="slot3" onclick="useInventoryItem(3)">비어있음</div>
+        <div class="inv-slot" id="slot4" onclick="useInventoryItem(4)">비어있음</div>
+    </div>
+</div>
+
+<!-- 하단 메시지 로그 박스 -->
+<div id="msg-box">첫 번째 방인 '정악의 방'에서 깨어났습니다. 사방이 고요한 가운데, 신비로운 거울과 흙으로 만든 전통 악기가 빛나고 있습니다. 서랍장을 열어 탈출구를 찾아야 합니다.</div>
+
+<!-- 공용 시스템 팝업창 -->
+<div id="systemModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closePopup()">&times;</span>
+        <div id="popup-title" class="modal-title">오브젝트 조사</div>
+        <div id="popup-q" class="modal-q">질문 내용</div>
+        
+        <div id="popup-options" class="options-grid"></div>
+        
+        <div id="popup-input-zone" class="input-zone">
+            <input type="text" id="gate-code" class="code-input" placeholder="정답 입력">
+            <button class="action-btn" id="gate-submit-btn">작동하기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 게임 진행 변수
+let currentStage = 1;
+let currentKey = "";
+let selectedItemSlot = null; // 인벤토리 선택 상태 기억
+
+// 아이템 소지 현황
+let itemsHeld = {
+    slot1: { name: "비어있음", type: "none", val: "" },
+    slot2: { name: "비어있음", type: "none", val: "" },
+    slot3: { name: "비어있음", type: "none", val: "" },
+    slot4: { name: "비어있음", type: "none", val: "" }
+};
+
+// 각 오브젝트 해결 여부
+let solvedState = {
+    r1_m: false, r1_h: false,
+    r2_f: false, r2_j: false,
+    r3_s: false, r3_b: false,
+    r4_d: false,
+    r5_t1: false, r5_t2: false
+};
+
+// 4번방 순서 맞추기 퍼즐 전용 변수 (Rusty Lake 식 순서 스위치 기믹)
+let room4Sequence = []; 
+
+const msgBox = document.getElementById("msg-box");
+
+// 정교하고 다채로운 초등 국악 교육과정 퀴즈 데이터베이스
+const database = {
+    // === 방 1: 정악의 방 ===
+    r1_m: {
+        title: "반짝이는 마법 거울",
+        q: "거울 표면에 부드러운 목소리와 함께 따뜻한 글씨가 나타납니다.<br>'우리 전통 음악은 서양 음악과 다르게, 숨을 깊이 들이쉬고 내쉬는 자연의 호흡을 한 마디의 기준으로 삼는단다. 이처럼 우리 음악의 아름다운 박자 체계를 무엇이라 부를까?'",
+        options: [
+            { text: "1. 메트로놈 비트", correct: false },
+            { text: "2. 장단 (우리 음악의 호흡 단위)", correct: true },
+            { text: "3. 음표 마디", correct: false },
+            { text: "4. 가락 장단", correct: false }
+        ],
+        success: "거울 속 요정이 웃으며 속삭입니다. '올바른 소리를 아는구나! 첫 번째 비밀 숫자는 [ 3 ]이야.'",
+        actionType: "info"
+    },
+    r1_h: {
+        title: "흙으로 만든 소박한 악기",
+        q: "악기를 어루만지자 맑은 수수께끼가 흘러나옵니다.<br>'국악기는 만드는 재료에 따라 8가지(팔음)로 분류한단다. 그렇다면 흙을 정성스럽게 구워서 만든 동글동글한 관악기 '훈(塤)'은 이 중 어디에 속할까?'",
+        options: [
+            { text: "1. 석 (돌로 만든 악기)", correct: false },
+            { text: "2. 목 (나무로 만든 악기)", correct: false },
+            { text: "3. 토 (흙으로 만든 악기)", correct: true },
+            { text: "4. 포 (바가지로 만든 악기)", correct: false }
+        ],
+        success: "악기 구멍 속에서 노란 종이 조각이 쏙 튀어나옵니다. 거기엔 숫자 '[ 5 ]'가 적혀 있습니다.",
+        actionType: "info"
+    },
+
+    // === 방 2: 민속악의 방 ===
+    r2_f: {
+        title: "소리꾼의 화려한 접이부채",
+        q: "부채를 펼치자 부드러운 바람과 함께 질문이 보입니다.<br>'판소리를 할 때 소리꾼이 관객들의 흥을 돋우기 위해 노래 중간중간에 넣는 '얼씨구!', '좋다!', '잘한다!' 같은 흥겨운 말이나 반응을 무엇이라고 할까?'",
+        options: [
+            { text: "1. 말붙임새", correct: false },
+            { text: "2. 추임새", correct: true },
+            { text: "3. 시나위", correct: false },
+            { text: "4. 발림", correct: false }
+        ],
+        success: "부채가 스르륵 닫히더니, 방 안의 장구를 연주할 수 있는 [ 장구채 ]로 변했습니다! 보관함에 넣었습니다.",
+        actionType: "item", item: { name: "장구채", type: "tool", val: "jangguchae" }
+    },
+    r2_j: {
+        title: "덩기덕 울리는 장구",
+        q: "장구를 살펴보니 가죽 표면에 글씨가 새겨져 있습니다.<br>'장구채를 손에 쥐고 장구를 올바르게 연주해 보렴! 민요 중에서 경쾌하고 흥겨운 노래에 자주 쓰이며, 세 박자가 모여 한 박이 되는 총 3박 구조(덩-덕쿵덕-쿵덕)의 대표적인 장단은 무엇일까?'",
+        options: [
+            { text: "1. 세마치장단", correct: true },
+            { text: "2. 굿거리장단", correct: false },
+            { text: "3. 자진모리장단", correct: false },
+            { text: "4. 타령장단", correct: false }
+        ],
+        success: "장단 수수께끼를 맞췄습니다! 이제 보관함에서 [ 장구채 ]를 선택한 뒤 장구를 한 번 더 터치하여 연주해 보세요.",
+        actionType: "unlock_j"
+    },
+
+    // === 방 3: 신비로운 전래놀이방 ===
+    r3_s: {
+        title: "춤추는 그림자 실루엣",
+        q: "그림자들이 즐겁게 손을 잡고 강강술래를 돌며 문제를 냅니다.<br>'우리 전래놀이인 강강술래 노래를 부를 때, 정해진 장단 박자 위에 노랫말 가사를 리듬감 있게 요리조리 배치하여 말의 맛을 살리는 국악 고유의 형식을 무엇이라고 부를까?'",
+        options: [
+            { text: "1. 시조창", correct: false },
+            { text: "2. 말붙임새", correct: true },
+            { text: "3. 정간보", correct: false },
+            { text: "4. 메김소리", correct: false }
+        ],
+        success: "그림자들이 환하게 웃으며 보석함의 비밀번호 힌트인 '말붙임새' 단어를 속삭여 주었습니다.",
+        actionType: "info"
+    },
+    r3_b: {
+        title: "단단히 잠긴 보석함",
+        q: "보석함 위에 정답을 적는 칸이 있습니다.<br>'방금 옆의 그림자들이 알려준 전래놀이의 가사 배치 기법 이름(네 글자)을 정확히 입력해 가방을 열어보세요.'",
+        actionType: "input",
+        correctAnswer: "말붙임새",
+        success: "찰칵! 보석함이 열리며 다음 방의 거대한 문을 열 수 있는 황금빛 [ 은하수 열쇠 ]를 얻었습니다!",
+        item: { name: "은하수 열쇠", type: "key", val: "room3_key" }
+    },
+
+    // === 방 4: 무용과 신체표현의 방 ===
+    r4_d: {
+        title: "우아한 전통 무용수 조각상",
+        q: "조각상의 받침대에 퀴즈 버튼들이 놓여 있습니다.<br>'국악의 신체 표현과 가창 요소를 맞춰보세요. 판소리 소리꾼이 노래를 부르면서 부채를 접거나 펴며 극적인 몸짓과 동작으로 이야기를 표현하는 것을 무엇이라 할까요?'",
+        options: [
+            { text: "1. 아니리", correct: false },
+            { text: "2. 발림 (너름새)", correct: true },
+            { text: "3. 추임새", correct: false },
+            { text: "4. 시나위조", correct: false }
+        ],
+        success: "딩동댕! 조각상이 살아 움직이듯 우아한 춤동작(발림)을 선보이며 벽면의 스위치 힌트를 활성화합니다.",
+        actionType: "unlock4"
+    },
+
+    // === 방 5: 우리 음악의 축제방 ===
+    r5_t1: {
+        title: "달콤한 솔바람 향이 나는 석판",
+        q: "석판 위에 새겨진 질문입니다.<br>'우리나라 민요는 지역마다 고유의 음악적 특징인 '토리'를 가지고 있단다. 그렇다면 서울과 경기 지방 중심의 민요로, 맑고 깨끗하며 경쾌하고 부드러운 느낌을 주는 민요들의 음악적 특징을 무슨 토리라고 할까?'",
+        options: [
+            { text: "1. 육자배기 토리 (남도)", correct: false },
+            { text: "2. 경토리 (경기 민요 특징)", correct: true },
+            { text: "3. 수심가 토리 (서도)", correct: false },
+            { text: "4. 메나리 토리 (동부)", correct: false }
+        ],
+        success: "석판이 부드럽게 빛나며 최종 마법진의 첫 번째 가동 문양인 [ 파란 나비 ] 토큰을 건네줍니다.",
+        actionType: "item", item: { name: "파란 나비", type: "seal", val: "blue_token" }
+    },
+    r5_t2: {
+        title: "바람에 흔들리는 은빛 서포트 스크롤",
+        q: "스크롤이 펼쳐지며 마지막 질문이 나옵니다.<br>'판소리에서 소리꾼이 장단에 맞춰 신나게 노래를 부르는 창(歌)과 달리, 일반적인 말조로 대사를 하거나 상황을 재미있게 설명하는 이야기 부분을 무엇이라고 할까?'",
+        options: [
+            { text: "1. 아니리", correct: true },
+            { text: "2. 발림", correct: false },
+            { text: "3. 고수 반주", correct: false },
+            { text: "4. 너름새 동작", correct: false }
+        ],
+        success: "스크롤이 춤을 추듯 말려 올라가며 최종 마법진의 두 번째 문양인 [ 황금 깃털 ] 토큰을 떨어뜨립니다.",
+        actionType: "item", item: { name: "황금 깃털", type: "seal", val: "gold_token" }
+    }
+};
+
+// 팝업 오픈 함수
+function triggerQuiz(key) {
+    currentKey = key;
+    const data = database[key];
+    
+    if (solvedState[key]) {
+        msgBox.innerHTML = "이미 조사를 완료하여 숨겨진 비밀을 밝혀낸 물건입니다.";
+        return;
+    }
+
+    document.getElementById("popup-title").innerText = data.title;
+    document.getElementById("popup-q").innerHTML = data.q;
+    
+    const optGrid = document.getElementById("popup-options");
+    const inputZone = document.getElementById("popup-input-zone");
+    
+    if (data.actionType === "input") {
+        optGrid.style.display = "none";
+        inputZone.style.display = "flex";
+        document.getElementById("gate-code").value = "";
+        document.getElementById("gate-submit-btn").onclick = checkInputAnswer;
+    } else {
+        inputZone.style.display = "none";
+        optGrid.style.display = "flex";
+        optGrid.innerHTML = "";
+        
+        data.options.forEach(opt => {
+            const btn = document.createElement("button");
+            btn.className = "opt-btn";
+            btn.innerHTML = opt.text;
+            btn.onclick = function() { checkSelectAnswer(opt.correct); };
+            optGrid.appendChild(btn);
+        });
+    }
+    
+    document.getElementById("systemModal").style.display = "flex";
+}
+
+// 객관식 정답 체크
+function checkSelectAnswer(isCorrect) {
+    const data = database[currentKey];
+    closePopup();
+    
+    if (isCorrect) {
+        msgBox.innerHTML = data.success;
+        if (data.actionType === "item") {
+            putInInventory(data.item);
+            solvedState[currentKey] = true;
+        } else if (data.actionType === "unlock_j") {
+            solvedState[currentKey] = true; // 장구 퀴즈 완료 상태로 전환
+        } else if (data.actionType === "unlock4") {
+            solvedState[currentKey] = true;
+            msgBox.innerHTML += "<br><strong>[단서 활성화]</strong> 이제 왼쪽 벽면의 [벽화 기록] 순서대로 무용수와 주변 스위치를 연동할 수 있습니다.";
+        } else {
+            solvedState[currentKey] = true;
+        }
+    } else {
+        msgBox.innerHTML = "음... 정답이 아닌 것 같아요. 사물이 잠시 조용해졌습니다. 다시 골라보세요!";
+    }
+}
+
+// 주관식 정답 체크 (방 3 보석함)
+function checkInputAnswer() {
+    const data = database[currentKey];
+    const val = document.getElementById("gate-code").value.trim();
+    closePopup();
+    
+    if (val === data.correctAnswer) {
+        solvedState[currentKey] = true;
+        msgBox.innerHTML = data.success;
+        if (data.item) {
+            putInInventory(data.item);
+        }
+    } else {
+        msgBox.innerHTML = "보석함이 열리지 않습니다. 가사 리듬 배치법의 올바른 단어를 다시 생각해보세요.";
+    }
+}
+
+// 인벤토리 아이템 획득 기능
+function putInInventory(itemObj) {
+    for (let i = 1; i <= 4; i++) {
+        if (itemsHeld["slot" + i].type === "none") {
+            itemsHeld["slot" + i] = itemObj;
+            document.getElementById("slot" + i).innerHTML = `<b>${itemObj.name}</b>`;
+            document.getElementById("slot" + i).style.backgroundColor = "#4c593f";
+            break;
+        }
+    }
+}
+
+// 인벤토리 아이템 클릭 활성화 (Rusty Lake 아이템 선택 사용 개념)
+function useInventoryItem(slotNum) {
+    const slot = itemsHeld["slot" + slotNum];
+    if (slot.type === "none") {
+        msgBox.innerHTML = "비어 있는 칸입니다. 방 안에서 유용한 물건을 먼저 찾아보세요.";
+        return;
+    }
+    
+    // 이전에 선택된 슬롯 해제하고 토글 스타일 적용
+    for (let i = 1; i <= 4; i++) {
+        document.getElementById("slot" + i).classList.remove("active");
+    }
+    
+    if (selectedItemSlot === slotNum) {
+        selectedItemSlot = null;
+        msgBox.innerHTML = "아이템 선택을 해제했습니다.";
+    } else {
+        selectedItemSlot = slotNum;
+        document.getElementById("slot" + slotNum).classList.add("active");
+        msgBox.innerHTML = `현재 <strong>[${slot.name}]</strong>을(를) 손에 쥐었습니다. 사용할 사물을 클릭하세요.`;
+    }
+}
+
+// 아이템 소모/삭제 매커니즘
+function consumeItem() {
+    if (selectedItemSlot) {
+        document.getElementById("slot" + selectedItemSlot).innerHTML = "비어있음";
+        document.getElementById("slot" + selectedItemSlot).style.backgroundColor = "#242a1d";
+        document.getElementById("slot" + selectedItemSlot).classList.remove("active");
+        itemsHeld["slot" + selectedItemSlot] = { name: "비어있음", type: "none", val: "" };
+        selectedItemSlot = null;
+    }
+}
+
+// 4번방 벽화 전용 알림
+function viewSlate() {
+    // 순서 맞추기 스위치 리셋 및 힌트 제공
+    room4Sequence = [];
+    msgBox.innerHTML = "벽화 기록을 읽었습니다: <strong>1. 판소리의 말(아니리) -> 2. 판소리의 몸짓(발림) -> 3. 경기 민요 특징(경토리)</strong> 순서대로 방안의 요소를 작동시켜야 상자가 열릴 것 같습니다. 실패하면 무용수를 터치해 리셋하세요.";
+}
+
+// 각 방의 자물쇠 및 관문 검증 메커니즘 (Rusty Lake 식 다채로운 하이브리드 퍼즐 구조)
+function checkGate(stageNum) {
+    if (stageNum !== currentStage) return;
+
+    // === 방 1 탈출구 처리 (비밀번호 결합) ===
+    if (stageNum === 1) {
+        if (solvedState.r1_m && solvedState.r1_h) {
+            document.getElementById("popup-title").innerText = "서랍장의 비밀 다이얼";
+            document.getElementById("popup-q").innerText = "마법 거울의 숫자와 흙 악기 훈에서 얻은 숫자를 차례대로 결합하여 두 자리 비밀번호를 입력하세요.";
+            document.getElementById("popup-options").style.display = "none";
+            document.getElementById("popup-input-zone").style.display = "flex";
+            document.getElementById("gate-code").value = "";
+            document.getElementById("gate-submit-btn").onclick = function() {
+                const code = document.getElementById("gate-code").value.trim();
+                if (code === "35") {
+                    closePopup();
+                    advanceStage(2);
+                } else {
+                    msgBox.innerHTML = "비밀번호가 맞지 않아 서랍장이 덜컹거립니다. 숫자의 순서를 다시 조합해 보세요.";
+                    closePopup();
+                }
+            };
+            document.getElementById("systemModal").style.display = "flex";
+        } else {
+            msgBox.innerHTML = "서랍장이 굳게 닫혀 있습니다. 거울과 흙 악기에서 단서 숫자 두 개를 먼저 찾아내세요.";
+        }
+    }
+
+    // === 방 2 탈출구 처리 (인벤토리 장구채 사용 기믹) ===
+    else if (stageNum === 2) {
+        if (!solvedState.r2_j) {
+            msgBox.innerHTML = "먼저 장구 가죽에 적힌 퀴즈를 풀고 장단을 정렬해야 연주를 시작할 수 있습니다.";
+            return;
+        }
+        
+        // 아이템 사용 체크
+        if (selectedItemSlot && itemsHeld["slot" + selectedItemSlot].val === "jangguchae") {
+            consumeItem(); // 장구채 사용 완료 소모
+            document.getElementById("r2-slot-text").innerText = "✔";
+            document.getElementById("r2-slot-text").style.color = "#a2d478";
+            msgBox.innerHTML = "쿵덕덕! 장구채로 세마치장단을 멋지게 연주하자 문에 걸려있던 가시나무 넝쿨이 사르륵 풀리며 다음 방의 문이 완전히 열렸습니다!";
+            setTimeout(() => { advanceStage(3); }, 1800);
+        } else {
+            msgBox.innerHTML = "장구를 올바른 장단으로 연주해야 문이 열립니다. 장구를 칠 수 있는 [적절한 도구]를 부채에서 구한 뒤, 보관함에서 선택한 상태로 문이나 장구를 터치하세요.";
+        }
+    }
+
+    // === 방 3 탈출구 처리 (아이템 열쇠 결합 기믹) ===
+    else if (stageNum === 3) {
+        if (selectedItemSlot && itemsHeld["slot" + selectedItemSlot].val === "room3_key") {
+            consumeItem();
+            msgBox.innerHTML = "철커덕! 은하수 열쇠가 아름다운 조화를 이루며 완벽하게 들어맞았습니다. 신비로운 놀이의 문이 열립니다.";
+            setTimeout(() => { advanceStage(4); }, 1500);
+        } else {
+            msgBox.innerHTML = "단단한 강철 자물쇠가 걸려 있습니다. 보석함 속에서 알맞은 [열쇠 아이템]을 찾아 선택한 후 클릭하세요.";
+        }
+    }
+
+    // === 방 4 탈출구 처리 (스토리텔링 순서 기억 스위치 시스템) ===
+    else if (stageNum === 4) {
+        if (!solvedState.r4_d) {
+            msgBox.innerHTML = "전통 무용수 조각상의 퀴즈를 풀어 발림 동작의 단서를 먼저 연동시켜야 합니다.";
+            return;
+        }
+
+        // Rusty Lake 특유의 다중 트리거 순서 정답 매칭
+        // 올바른 개념적 순서: 1.아니리(말) -> 2.발림(몸짓) -> 3.경토리(경기특징)
+        // 여기서는 임의로 스위치를 클릭했을 때 유저가 벽화를 잘 인지했는지 대화창 인터페이스로 단계별 입력
+        document.getElementById("popup-title").innerText = "벽화 연동 기계 장치";
+        document.getElementById("popup-q").innerText = "[벽화 기록]의 정답 단어 3개를 순서대로 선택하세요. 첫 번째 단어는 무엇인가요?";
+        document.getElementById("popup-input-zone").style.display = "none";
+        const grid = document.getElementById("popup-options");
+        grid.style.display = "flex";
+        grid.innerHTML = "";
+
+        const list = ["아니리 (판소리의 말)", "발림 (판소리의 몸짓)", "경토리 (경기민요)"];
+        
+        // 1단계 입력 창
+        list.forEach((txt, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "opt-btn";
+            btn.innerText = txt;
+            btn.onclick = function() {
+                if (idx === 0) { // 1단계 성공 -> 2단계 유도
+                    grid.innerHTML = "";
+                    document.getElementById("popup-q").innerText = "두 번째 [벽화 기록] 순서의 핵심 단어는 무엇인가요?";
+                    list.forEach((txt2, idx2) => {
+                        const btn2 = document.createElement("button");
+                        btn2.className = "opt-btn";
+                        btn2.innerText = txt2;
+                        btn2.onclick = function() {
+                            if (idx2 === 1) { // 2단계 성공 -> 3단계 유도
+                                grid.innerHTML = "";
+                                document.getElementById("popup-q").innerText = "마지막 세 번째 순서의 핵심 단어는 무엇인가요?";
+                                list.forEach((txt3, idx3) => {
+                                    const btn3 = document.createElement("button");
+                                    btn3.className = "opt-btn";
+                                    btn3.innerText = txt3;
+                                    btn3.onclick = function() {
+                                        if (idx3 === 2) {
+                                            closePopup();
+                                            msgBox.innerHTML = "철컥! 기계 장치의 기어가 삼단계 순서에 맞춰 정확히 맞물려 돌아가며 비밀 상자가 열렸습니다!";
+                                            advanceStage(5);
+                                        } else { closePopup(); alert("순서가 틀려 장치가 리셋되었습니다."); }
+                                    };
+                                    grid.appendChild(btn3);
+                                });
+                            } else { closePopup(); alert("순서가 틀려 장치가 리셋되었습니다."); }
+                        };
+                        grid.appendChild(btn2);
+                    });
+                } else { closePopup(); alert("순서가 틀려 장치가 리셋되었습니다."); }
+            };
+            grid.appendChild(btn);
+        });
+        document.getElementById("systemModal").style.display = "flex";
+    }
+
+    // === 방 5 탈출구 처리 (최종 마법진 다중 아이템 배치) ===
+    else if (stageNum === 5) {
+        if (solvedState.r5_t1 && solvedState.r5_t2) {
+            // 두 아이템이 보관함에 있는지 검증하거나 이미 배치했는지 확인
+            let hasButterfly = false;
+            let hasFeather = false;
+            let slotB_idx = null;
+            let slotF_idx = null;
+
+            for(let i=1; i<=4; i++) {
+                if(itemsHeld["slot"+i].val === "blue_token") { hasButterfly = true; slotB_idx = i; }
+                if(itemsHeld["slot"+i].val === "gold_token") { hasFeather = true; slotF_idx = i; }
+            }
+
+            if(hasButterfly && hasFeather) {
+                // 아이템 두 개 모두 소모 제거
+                document.getElementById("slot"+slotB_idx).innerHTML = "비어있음";
+                document.getElementById("slot"+slotB_idx).style.backgroundColor = "#242a1d";
+                itemsHeld["slot"+slotB_idx] = { name: "비어있음", type: "none", val: "" };
+
+                document.getElementById("slot"+slotF_idx).innerHTML = "비어있음";
+                document.getElementById("slot"+slotF_idx).style.backgroundColor = "#242a1d";
+                itemsHeld["slot"+slotF_idx] = { name: "비어있음", type: "none", val: "" };
+                
+                selectedItemSlot = null;
+                advanceStage(6); // 전격 대엔딩
+            } else {
+                msgBox.innerHTML = "제단 마법진의 홈 두 군데에 끼워 넣을 [파란 나비]와 [황금 깃털] 토큰 두 개를 모두 인벤토리에 보관한 채 제단을 클릭해 주세요.";
+            }
+        } else {
+            msgBox.innerHTML = "양쪽의 신비로운 은빛 석판과 스크롤 퀴즈를 모두 해결하고 핵심 토큰 두 개를 먼저 손에 넣어야 최종 제단을 가동할 수 있습니다.";
+        }
+    }
+}
+
+// 방 단계 이동 및 공간 인터페이스 페이드 연출
+function advanceStage(nextStage) {
+    // 임시 보관함 클리어 (전개 가독성용)
+    for (let i = 1; i <= 4; i++) {
+        document.getElementById("slot" + i).innerHTML = "비어있음";
+        document.getElementById("slot" + i).style.backgroundColor = "#242a1d";
+        document.getElementById("slot" + i).classList.remove("active");
+        itemsHeld["slot" + i] = { name: "비어있음", type: "none", val: "" };
+    }
+    selectedItemSlot = null;
+
+    // 모든 씬 숨기기
+    for (let i = 1; i <= 5; i++) {
+        document.getElementById("scene" + i).classList.remove("active");
+    }
+
+    currentStage = nextStage;
+
+    if (nextStage === 2) {
+        document.getElementById("scene2").classList.add("active");
+        msgBox.innerHTML = "<strong>[방 이동]</strong> 첫 번째 문이 열리고 아늑한 솔향기가 가득한 <strong>'민속악의 방'</strong>에 도착했습니다. 아름다운 접이부채와 커다란 장구가 놓여 있습니다.";
+    } else if (nextStage === 3) {
+        document.getElementById("scene3").classList.add("active");
+        msgBox.innerHTML = "<strong>[방 이동]</strong> 넝쿨이 풀린 문을 지나자 신비로운 푸른 빛의 <strong>'전래놀이의 방'</strong>이 나타났습니다. 신나게 뛰어노는 그림자 요정들과 단단한 자물쇠 보석함이 보입니다.";
+    } else if (nextStage === 4) {
+        document.getElementById("scene4").classList.add("active");
+        msgBox.innerHTML = "<strong>[방 이동]</strong> 세 번째 방을 나오니 보라색 조명이 은은히 비추는 <strong>'무용과 신체표현의 방'</strong>입니다. 벽면에 정교하게 적힌 벽화 기록과 아름다운 무용수 조각상이 자리를 지키고 있습니다.";
+    } else if (nextStage === 5) {
+        document.getElementById("scene5").classList.add("active");
+        msgBox.innerHTML = "<strong>[방 이동]</strong> 마침내 다다랐습니다! 황금빛 조화의 빛이 일렁이는 최종 공간 <strong>'우리 음악의 축제방'</strong>입니다. 방 한가운데 영롱한 제단 마법진이 있고, 양쪽으로 신비로운 은빛 석판과 소리 스크롤이 놓여 있습니다.";
+    } else if (nextStage === 6) {
+        // 완벽한 아름다운 에필로그 화면 구성
+        document.getElementById("room-view").innerHTML = `
+            <div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#1b2416; color:#e3d7b1; text-align:center; padding:25px; box-sizing:border-box;">
+                <h2 style="letter-spacing:5px; font-size:26px; margin-bottom:10px; color:#fff;">축하합니다! 대성공</h2>
+                <p style="font-size:14px; color:#bfae83; line-height:1.7; max-width:620px;">
+                    파란 나비와 황금 깃털이 제단 위에서 찬란하게 맞물리며 온 세상에 아름다운 우리 전통 음악의 소리가 울려 퍼집니다.<br>
+                    정악의 기품, 민속악의 흥과 멋, 전래놀이의 협동정신, 그리고 온 몸으로 표현하는 춤과 축제의 의미까지!<br>
+                    국악 신비의 성에 감춰진 모든 지혜를 완벽하게 풀어낸 당신은 이제 소리의 마스터입니다!
+                </p>
+                <div style="margin-top:25px; font-size:12px; color:#5c6b4e;">국악 교육 미스터리 오디세이 룸탈출 정교화 판 완료</div>
+            </div>
+        `;
+        msgBox.innerHTML = "🎉 짝짝짝! 총 5개의 방을 모두 통과하고 잃어버렸던 전통 음악의 정수를 모두 찾아 아름답게 탈출하는 데 대성공했습니다!";
+    }
+}
+
+// 팝업 오프
+function closePopup() {
+    document.getElementById("systemModal").style.display = "none";
+}
+</script>
+</body>
+</html>
